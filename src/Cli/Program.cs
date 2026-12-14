@@ -1,43 +1,44 @@
 ﻿using System.Text;
-using System.Text.Json;
-using Core;
+using Core.Dto;
+using Core.Import;
 
 Console.OutputEncoding = Encoding.UTF8;
 
-const string Student = "Літвін Віталій, група ФЕІ-31";
-const string Domain = "Склад (товари, партії, залишки, переміщення)";
+string path = args.Length > 0 ? args[0] : Path.Combine("data", "sample.csv");
 
-var env = EnvironmentInfo.Collect();
-
-if (args.Contains("--json"))
+if (!File.Exists(path))
 {
-    var info = new
-    {
-        Project = "CrossApp",
-        Student,
-        env.OSDescription,
-        env.OSEnvironment,
-        env.ProcessArchitecture,
-        env.ClrVersion,
-        env.Runtime,
-        env.BaseDirectory,
-        env.CurrentDirectory,
-        Domain
-    };
-
-    Console.WriteLine(JsonSerializer.Serialize(info));
-    return;
+    Console.WriteLine($"Файл не знайдено: {Path.GetFullPath(path)}");
+    return 1;
 }
 
-Console.WriteLine("CrossApp – практикум з крос-платформного програмування");
-Console.WriteLine($"Студент: {Student}");
-Console.WriteLine(new string('-', 52));
-Console.WriteLine($"ОС (OSDescription)  : {env.OSDescription}");
-Console.WriteLine($"ОС (Environment)    : {env.OSEnvironment}");
-Console.WriteLine($"Архітектура процесу : {env.ProcessArchitecture}");
-Console.WriteLine($"Версія .NET (CLR)   : {env.ClrVersion}");
-Console.WriteLine($"Runtime             : {env.Runtime}");
-Console.WriteLine($"Каталог застосунку  : {env.BaseDirectory}");
-Console.WriteLine($"Поточний каталог    : {env.CurrentDirectory}");
-Console.WriteLine(new string('-', 52));
-Console.WriteLine($"Предметна область: {Domain}");
+string extension = Path.GetExtension(path).ToLowerInvariant();
+ImportResult<ProductDto>? result = extension switch
+{
+    ".csv" => ProductCsvImporter.Load(path),
+    ".json" => ProductJsonImporter.Load(path),
+    _ => null
+};
+
+if (result is null)
+{
+    Console.WriteLine($"Непідтримуваний формат файлу: '{extension}'. Очікується .csv або .json.");
+    return 1;
+}
+
+Console.WriteLine($"Завантажено записів: {result.Items.Count}");
+foreach (ProductDto p in result.Items.Take(5))
+    Console.WriteLine($"  {p.Id,-6} {p.Sku,-10} {p.Name,-26} {p.Quantity,5} {p.Unit}");
+
+if (result.Errors.Count > 0)
+{
+    Console.WriteLine($"Пропущено рядків: {result.Errors.Count}");
+    foreach (string e in result.Errors)
+        Console.WriteLine($"  ! {e}");
+}
+
+int total = result.Items.Count + result.Errors.Count;
+double errorRate = total > 0 ? (double)result.Errors.Count / total * 100 : 0;
+Console.WriteLine($"Статистика: усього {total} | прийнято {result.Items.Count} | пропущено {result.Errors.Count} | помилок {errorRate:F1}%");
+
+return 0;
