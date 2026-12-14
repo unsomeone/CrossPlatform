@@ -4,7 +4,7 @@ using System.Text.Json;
 
 Console.OutputEncoding = Encoding.UTF8;
 
-const string Student = "Літвін Віталій, група bc2025-2";
+const string Student = "Літвін Віталій, група ФЕІ-31";
 const string Domain = "Склад (товари, партії, залишки, переміщення)";
 
 if (args.Contains("--json"))
